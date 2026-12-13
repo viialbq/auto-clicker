@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Rust
+target/
+*.exe
+*.pdb
+*.ilk
+*.obj
+*.lib
+
+# Editors
+.vs/
+.vscode/
+.idea/
