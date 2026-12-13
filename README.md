@@ -27,8 +27,8 @@ rust\autoclicker.exe 200 dry    # timing benchmark, no clicks sent
 | `F6` / `Num *` | start / stop |
 | `F7` / `Num +` | faster (×1.25) |
 | `F8` / `Num -` | slower (÷1.25) |
-| `Esc` / `Pause` | emergency stop |
 | `F9` | quit |
+| `Enter` | start / stop (console focused) |
 
 Hotkeys are global — they work while the window is unfocused and during
 fullscreen games. The left button is held 0.2–25 ms (half the period) so

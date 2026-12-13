@@ -41,12 +41,14 @@ rust/autoclicker.exe 200 dry   # timing benchmark, no clicks sent
 | `F6` / `Num *` | start / stop |
 | `F7` / `Num +` | faster (×1.25) |
 | `F8` / `Num -` | slower (÷1.25) |
-| `Esc` / `Pause` | emergency stop |
 | `F9` | quit |
+| `Enter` | start / stop, when the console window is focused |
 
 Hotkeys are global: they work when the window is unfocused and during
-fullscreen games. The left button is held for 0.2–25 ms (half the period), so
-clicks are not lost by apps that poll mouse state per frame.
+fullscreen games. `Enter` is a fallback for laptops where the `F` row is
+taken by media keys (`Fn`-lock). The left button is held for 0.2–25 ms
+(half the period), so clicks are not lost by apps that poll mouse state per
+frame.
 
 ## Build
 

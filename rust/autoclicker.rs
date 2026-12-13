@@ -100,12 +100,14 @@ struct Input {
 extern "system" {
     fn SendInput(c_inputs: Uint, p_inputs: *const Input, cb_size: i32) -> Uint;
     fn GetAsyncKeyState(v_key: i32) -> i16;
+    fn GetForegroundWindow() -> Handle;
     fn MessageBeep(u_type: Uint) -> Bool;
 }
 
 #[link(name = "kernel32")]
 extern "system" {
     fn GetStdHandle(n_std_handle: Uint) -> Handle;
+    fn GetConsoleWindow() -> Handle;
     fn WriteConsoleW(
         h: Handle,
         buf: *const u16,
@@ -170,22 +172,10 @@ const VK_F6: i32 = 0x75;
 const VK_F7: i32 = 0x76;
 const VK_F8: i32 = 0x77;
 const VK_F9: i32 = 0x78;
-const VK_ESCAPE: i32 = 0x1B;
-const VK_PAUSE: i32 = 0x13;
+const VK_RETURN: i32 = 0x0D;
 
 /// 0,1 — вкл/выкл · 2,3 — быстрее · 4,5 — медленнее · 6 — выход
-/// 7,8 — аварийный стоп (Esc / Pause)
-const KEYS: [i32; 9] = [
-    VK_F6,
-    VK_MULTIPLY,
-    VK_F7,
-    VK_ADD,
-    VK_F8,
-    VK_SUBTRACT,
-    VK_F9,
-    VK_ESCAPE,
-    VK_PAUSE,
-];
+const KEYS: [i32; 7] = [VK_F6, VK_MULTIPLY, VK_F7, VK_ADD, VK_F8, VK_SUBTRACT, VK_F9];
 
 // ───────────────────────────── Консоль ────────────────────────────────────
 
@@ -218,12 +208,21 @@ macro_rules! msg {
 
 fn set_title(enabled: bool, cps: u32) {
     let text = format!(
-        "UltraClick | {} | {} CPS | F6 - вкл/выкл, F9 - выход",
+        "UltraClick | {} | {} CPS | F6/Enter - вкл/выкл, F9 - выход",
         if enabled { "ON" } else { "OFF" },
         cps
     );
     let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
     unsafe { SetConsoleTitleW(wide.as_ptr()) };
+}
+
+/// В фокусе ли окно кликера (нужно для дубля на Enter).
+#[inline]
+fn console_is_focused() -> bool {
+    unsafe {
+        let hwnd = GetConsoleWindow();
+        hwnd != 0 && hwnd == GetForegroundWindow()
+    }
 }
 
 /// Не даём запустить второй экземпляр: иначе два кликера будут кликать вместе,
@@ -247,10 +246,10 @@ fn banner(dry: bool) {
     msg!("    UltraClick - ультралёгкий автокликер (Rust / Win32)");
     msg!("  ==============================================================");
     msg!("    F6  /  Num *      старт / стоп");
+    msg!("    Enter             старт / стоп (когда это окно в фокусе)");
     msg!("    F7  /  Num +      быстрее    (x1.25)");
     msg!("    F8  /  Num -      медленнее  (/1.25)");
     msg!("    F9                выход");
-    msg!("    Esc / Pause       аварийный стоп (клики не идут)");
     msg!("  --------------------------------------------------------------");
     msg!("    Кнопка: ЛКМ.  Курсор кликает там, где он находится.");
     msg!("    Свой старт:  autoclicker.exe 200 [mute] [dry]");
@@ -646,7 +645,7 @@ fn main() {
     let mut clicker = Clicker::new(cps, mute, dry);
 
     banner(dry);
-    msg!("  Готово.  {} CPS.  Нажмите F6, чтобы начать.", clicker.cps);
+    msg!("  Готово.  {} CPS.  Нажмите F6 или Enter в этом окне.", clicker.cps);
     msg!(
         "  Готово.  {} CPS.  Нажмите F6, чтобы начать.",
         clicker.cps
@@ -654,6 +653,7 @@ fn main() {
     set_title(false, clicker.cps);
 
     let mut prev = [false; KEYS.len()];
+    let mut prev_enter = false;
 
     loop {
         if STOP.load(Ordering::Relaxed) {
@@ -667,12 +667,19 @@ fn main() {
                     0 | 1 => clicker.toggle(&clock),
                     2 | 3 => clicker.speed(true),
                     4 | 5 => clicker.speed(false),
-                    6 => STOP.store(true, Ordering::Relaxed),
-                    _ => clicker.stop(&clock), // Esc / Pause — аварийный стоп
+                    _ => STOP.store(true, Ordering::Relaxed),
                 }
             }
             prev[i] = pressed;
         }
+
+        // Дубль для ноутбуков, где F6 занята мультимедиа (Fn-lock): Enter
+        // работает только когда в фокусе наше консольное окно.
+        let enter = key_down(VK_RETURN) && console_is_focused();
+        if enter && !prev_enter {
+            clicker.toggle(&clock);
+        }
+        prev_enter = enter;
 
         let now = clock.now_ns();
         clicker.tick(now);
